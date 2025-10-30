@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Multiplayer DnD — Single File</title>
+  <style>
+    :root{--accent:#7c3aed;--muted:#6b7280}
+    body{font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,Helvetica,Arial; margin:0;background:#0f172a;color:#e6eef8}
+    header{background:linear-gradient(90deg,#0b1220, #081328);padding:12px 20px;display:flex;align-items:center;gap:12px}
+    .logo{font-weight:700;color:var(--accent);letter-spacing:0.6px}
+    .container{padding:20px;display:grid;grid-template-columns:320px 1fr;gap:16px}
+    .card{background:#071029;border:1px solid rgba(255,255,255,0.03);padding:12px;border-radius:8px}
+    input,button,select,textarea{background:#071229;color:#e6eef8;border:1px solid rgba(255,255,255,0.04);padding:8px;border-radius:6px}
+    button{cursor:pointer}
+    .small{font-size:13px;color:var(--muted)}
+    nav{display:flex;flex-direction:column;gap:8px}
+    .tab{padding:8px;border-radius:6px;display:flex;justify-content:space-between;align-items:center}
+    .tab.active{background:rgba(124,58,237,0.12)}
+    #mainArea{display:grid;grid-template-rows:auto 1fr;gap:12px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    #mapCanvas{width:100%;height:420px;background:#020617;border-radius:6px}
+    .messages{height:240px;overflow:auto;padding:8px;background:#050818;border-radius:6px}
+    .hostPanel{border-left:2px solid rgba(124,58,237,0.12);padding-left:8px}
+    details{background:transparent;border-radius:6px;padding:6px}
+    footer{padding:12px;text-align:center;color:var(--muted)}
+    @media(max-width:900px){.container{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;flex-direction:column">
+      <div class="logo">Multiplayer DnD</div>
+      <div class="small">Single-file frontend — paste to GitHub. Uses Firebase (replace config)</div>
+    </div>
+    <div style="margin-left:auto" id="youInfo" class="small"></div>
+  </header>
+
+  <div class="container">
+    <aside>
+      <div class="card">
+        <h3 style="margin:0 0 8px 0">Lobbies</h3>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <input id="displayName" placeholder="Your name" />
+          <button id="setNameBtn">Set</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <input id="lobbyCodeInput" placeholder="Lobby code" />
+          <button id="joinLobbyBtn">Join</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <button id="createLobbyBtn">Create Lobby</button>
+          <button id="leaveLobbyBtn">Leave</button>
+        </div>
+        <div class="small">Current lobby: <span id="currentLobby">—</span></div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h4 style="margin:0 0 8px 0">Quick Tools</h4>
+        <button id="rollD20">Roll d20</button>
+        <button id="roll2d6">Roll 2d6</button>
+        <div style="margin-top:8px">Dice result: <span id="diceResult">—</span></div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h4 style="margin:0 0 8px 0">Weapon Creator</h4>
+        <input id="wpnName" placeholder="Name"/>
+        <input id="wpnDice" placeholder="Dice (e.g. 1d8)"/>
+        <select id="wpnProf"><option>Simple</option><option>Martial</option></select>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="saveWpn">Save</button>
+          <button id="listWpn">List</button>
+        </div>
+        <div class="small" id="weaponsList"></div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <details open>
+          <summary style="cursor:pointer">Host Panel (visible to host)</summary>
+          <div id="hostPanelArea" class="hostPanel">
+            <div class="small">Host controls:</div>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <button id="startGameBtn">Start Game</button>
+              <button id="endGameBtn">End</button>
+            </div>
+            <div style="margin-top:8px">Players in lobby:</div>
+            <div id="playersList" class="small"></div>
+          </div>
+        </details>
+      </div>
+    </aside>
+
+    <main id="mainArea">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0">Main</h3>
+          <div class="small">Tabs: Lobby · Map · Chat · Weapons</div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:12px;display:grid;grid-template-columns:1fr 360px;gap:12px;min-height:420px">
+        <div>
+          <h4>Map Generator</h4>
+          <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
+            <label class="small">Size:</label>
+            <input id="mapW" type="number" value="16" style="width:80px" />
+            <input id="mapH" type="number" value="12" style="width:80px" />
+            <button id="genMap">Generate</button>
+            <button id="shareMap">Share to Lobby</button>
+          </div>
+          <canvas id="mapCanvas"></canvas>
+        </div>
+
+        <div>
+          <h4>Chat</h4>
+          <div class="messages" id="chatMessages"></div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input id="chatInput" placeholder="Say something..."/>
+            <button id="sendMsgBtn">Send</button>
+          </div>
+          <h4 style="margin-top:12px">Lobby Weapons</h4>
+          <div id="lobbyWeapons" class="small" style="max-height:180px;overflow:auto"></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <footer class="small">Instructions: Replace <code>firebaseConfig</code> with your Firebase project's config, enable Realtime Database and Anonymous Auth. This file is a frontend; for production secure rules are required.</footer>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-database-compat.js"></script>
+
+  <script>
+  /***********************************************************
+   * IMPORTANT: Replace the firebaseConfig object below with
+   * your Firebase project's credentials. Then enable:
+   *  - Authentication -> Sign-in method -> Anonymous
+   *  - Realtime Database in test or locked rules (for dev)
+   ***********************************************************/
+  const firebaseConfig = {
+    apiKey: "REPLACE_ME",
+    authDomain: "REPLACE_ME",
+    databaseURL: "REPLACE_ME",
+    projectId: "REPLACE_ME",
+    storageBucket: "REPLACE_ME",
+    messagingSenderId: "REPLACE_ME",
+    appId: "REPLACE_ME"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.database();
+
+  // Anonymous sign-in by default
+  let myId = null; let myName = '';
+  auth.signInAnonymously().then(cred=>{
+    myId = cred.user.uid;
+    document.getElementById('youInfo').innerText = 'you: ' + myId.slice(0,6);
+  }).catch(console.error);
+
+  // UI refs
+  const displayNameInput = document.getElementById('displayName');
+  document.getElementById('setNameBtn').onclick = ()=>{ myName = displayNameInput.value || ('Guest-'+myId.slice(0,4)); document.getElementById('youInfo').innerText = 'you: '+myName }
+
+  // Lobby logic
+  function randCode(len=6){const chars='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<len;i++) s+=chars[Math.floor(Math.random()*chars.length)]; return s}
+  let currentLobby = null; let isHost=false;
+
+  document.getElementById('createLobbyBtn').onclick = async ()=>{
+    const code = randCode(6);
+    const lobbyRef = db.ref('lobbies/'+code);
+    await lobbyRef.set({host: myId, hostName: myName||('Host-'+myId.slice(0,4)), createdAt: Date.now()});
+    joinLobby(code);
+  }
+
+  document.getElementById('joinLobbyBtn').onclick = ()=>{
+    const code = document.getElementById('lobbyCodeInput').value.trim().toUpperCase(); if(!code) return alert('Enter code');
+    joinLobby(code);
+  }
+
+  document.getElementById('leaveLobbyBtn').onclick = ()=>{ if(!currentLobby) return; db.ref('lobbies/'+currentLobby+'/players/'+myId).remove(); detachListeners(); resetUI(); }
+
+  async function joinLobby(code){
+    const ref = db.ref('lobbies/'+code);
+    const snap = await ref.get();
+    if(!snap.exists()){ return alert('Lobby not found'); }
+    currentLobby = code; document.getElementById('currentLobby').innerText = code; 
+    const lobby = snap.val(); isHost = (lobby.host === myId);
+    // add to player list
+    await db.ref('lobbies/'+code+'/players/'+myId).set({name: myName||('Guest-'+myId.slice(0,4)), joinedAt: Date.now()});
+    // listen
+    attachListeners(code);
+  }
+
+  function resetUI(){ currentLobby=null; document.getElementById('currentLobby').innerText='—'; isHost=false; document.getElementById('playersList').innerText=''; }
+
+  // Listeners
+  let listeners = [];
+  function attachListeners(code){
+    // players
+    const pRef = db.ref('lobbies/'+code+'/players');
+    pRef.on('value', s=>{ const v=s.val()||{}; document.getElementById('playersList').innerText = Object.values(v).map(x=>x.name||'Guest').join(', '); }); listeners.push(pRef);
+    // chat
+    const cRef = db.ref('lobbies/'+code+'/chat');
+    cRef.on('child_added', s=>{ const m=s.val(); addMessage(m); }); listeners.push(cRef);
+    // map
+    const mRef = db.ref('lobbies/'+code+'/map');
+    mRef.on('value', s=>{ const v=s.val(); if(v) loadMap(v); }); listeners.push(mRef);
+    // weapons
+    const wRef = db.ref('lobbies/'+code+'/weapons');
+    wRef.on('value', s=>{ const v=s.val()||{}; document.getElementById('lobbyWeapons').innerText = Object.values(v).map(x=>x.name+': '+x.dice).join('\n') }); listeners.push(wRef);
+  }
+  function detachListeners(){ listeners.forEach(l=>l.off()); listeners=[]; }
+
+  // Chat
+  document.getElementById('sendMsgBtn').onclick = ()=>{ sendChat(); }
+  document.getElementById('chatInput').addEventListener('keydown',e=>{ if(e.key==='Enter') sendChat(); });
+  function sendChat(){ if(!currentLobby) return alert('Join a lobby'); const text=document.getElementById('chatInput').value.trim(); if(!text) return; db.ref('lobbies/'+currentLobby+'/chat').push({from: myName||('Guest-'+myId.slice(0,4)), text, ts: Date.now()}); document.getElementById('chatInput').value=''; }
+  function addMessage(m){ const el=document.createElement('div'); el.innerHTML = '<b>'+escapeHtml(m.from)+'</b>: '+escapeHtml(m.text); document.getElementById('chatMessages').appendChild(el); document.getElementById('chatMessages').scrollTop = document.getElementById('chatMessages').scrollHeight }
+
+  // Dice
+  function rollDiceExp(exp){ // very small parser like 2d6+1
+    const match = exp.match(/(\d*)d(\d+)([+-]?\d*)/i);
+    if(!match) return null; let n = parseInt(match[1]||'1'); let s = parseInt(match[2]); let bonus = parseInt(match[3]||'0'); let total=0; let rolls=[]; for(let i=0;i<n;i++){ const r = Math.floor(Math.random()*s)+1; rolls.push(r); total+=r;} return {total: total+bonus, rolls, bonus};
+  }
+  document.getElementById('rollD20').onclick = ()=>{ const r = Math.floor(Math.random()*20)+1; document.getElementById('diceResult').innerText = r; }
+  document.getElementById('roll2d6').onclick = ()=>{ const r=rollDiceExp('2d6'); document.getElementById('diceResult').innerText = r.total + ' ('+r.rolls.join(',')+')' }
+
+  // Weapon creator
+  document.getElementById('saveWpn').onclick = ()=>{
+    if(!currentLobby) return alert('Join a lobby'); const name=document.getElementById('wpnName').value.trim(); const dice=document.getElementById('wpnDice').value.trim(); const prof=document.getElementById('wpnProf').value; if(!name||!dice) return alert('name & dice');
+    db.ref('lobbies/'+currentLobby+'/weapons').push({name,dice,prof,by: myName||('Guest')});
+    document.getElementById('wpnName').value=''; document.getElementById('wpnDice').value='';
+  }
+  document.getElementById('listWpn').onclick = async ()=>{
+    if(!currentLobby) return alert('Join lobby'); const snap = await db.ref('lobbies/'+currentLobby+'/weapons').get(); const v = snap.val()||{}; document.getElementById('weaponsList').innerText = Object.values(v).map(x=>x.name+' ('+x.dice+')').join('\n');
+  }
+
+  // Map generator
+  const mapCanvas = document.getElementById('mapCanvas'); const ctx = mapCanvas.getContext('2d');
+  function drawMap(grid){ const w=grid[0].length, h=grid.length; const cell = Math.min(Math.floor(mapCanvas.clientWidth/w), Math.floor(mapCanvas.clientHeight/h)); mapCanvas.width = cell*w; mapCanvas.height = cell*h; for(let y=0;y<h;y++){ for(let x=0;x<w;x++){ const t = grid[y][x]; if(t===0) ctx.fillStyle='#052136'; else if(t===1) ctx.fillStyle='#38505f'; else if(t===2) ctx.fillStyle='#a07b3a'; ctx.fillRect(x*cell,y*cell,cell,cell); }} }
+  function randomMap(w,h){ const g=[]; for(let y=0;y<h;y++){ const row=[]; for(let x=0;x<w;x++){ const r=Math.random(); if(r<0.7) row.push(0); else if(r<0.92) row.push(1); else row.push(2); } g.push(row);} return g }
+  document.getElementById('genMap').onclick = ()=>{ const w=+document.getElementById('mapW').value||16; const h=+document.getElementById('mapH').value||12; const g=randomMap(w,h); drawMap(g); window._lastMap = g; }
+  document.getElementById('shareMap').onclick = ()=>{ if(!currentLobby) return alert('Join a lobby'); if(!window._lastMap) return alert('Generate a map first'); db.ref('lobbies/'+currentLobby+'/map').set({grid: window._lastMap, by: myName||'Guest'}); }
+  function loadMap(obj){ if(!obj.grid) return; drawMap(obj.grid); window._lastMap = obj.grid }
+
+  // Host controls
+  document.getElementById('startGameBtn').onclick = ()=>{ if(!isHost) return alert('Only host'); db.ref('lobbies/'+currentLobby+'/meta').set({state:'started',startedAt:Date.now()}) }
+  document.getElementById('endGameBtn').onclick = ()=>{ if(!isHost) return alert('Only host'); db.ref('lobbies/'+currentLobby).remove(); resetUI(); detachListeners(); }
+
+  // small helper
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  // small init: set a random guest name after auth is ready
+  setTimeout(()=>{ if(!myName){ myName = 'Guest-'+Math.random().toString(36).slice(2,6); document.getElementById('youInfo').innerText = 'you: '+myName } }, 800);
+
+  </script>
+</body>
+</html>
